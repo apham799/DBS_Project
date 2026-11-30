@@ -3,3 +3,6 @@
 # (already covered by *.mp4; listed by name so it is obvious)
 ProposalFeedback(Ariel).mp4
 V1Feedback(Lauren).mp4
+
+# Keys never go in the repo (the app's own .gitignore covers range-report/)
+.env*
