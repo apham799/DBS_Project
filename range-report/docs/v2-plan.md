@@ -91,7 +91,7 @@ Guest posting, the clearer cards and the patterns job stay.
 - Steps 1–5 above.
 - Practice filters (step 7).
 - Plus admins, votes and suggestions:
-  - **Admins:** a private list in the database (the user's account, plus Test Admin on the `testing` branch). Every admin action is a function that checks `is_admin()` itself.
+  - **Admins:** a private list in the database (the user's account; the `testing` branch's Test Admin was removed in the security pass, see security-pass.md). Every admin action is a function that checks `is_admin()` itself.
   - **Confirmed statuses:** an admin turns what golfers keep reporting into a standing status, ranked above published seasons and below fresh reports.
   - **Admin hours:** they replace a place's published hours.
   - **Hiding:** an admin can hide an abusive report, which is kept, with a reason.

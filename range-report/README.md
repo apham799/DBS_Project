@@ -4,7 +4,7 @@ Live: **https://range-report-eight.vercel.app**
 
 Published hours say a Chicago practice spot is open. Range Report says whether the part you need is. Golfers who were just there post a quick report (was it open; how were the range, chipping, putting and bunker; how busy), and everyone sees each area's status right now on a sketch of the facility, colored by condition. Reports are kept forever. Each post also goes into the poster's private practice log, which is the reason to post at all.
 
-Built for Design, Build, Ship (MPCS 51238), Autumn 2026. Focus: **systems**. The fair demo is in [`docs/demo.md`](docs/demo.md); the v2 plan and what changed after the v1 feedback are in [`docs/v2-plan.md`](docs/v2-plan.md).
+Built for Design, Build, Ship (MPCS 51238), Autumn 2026. Focus: **systems**. The fair demo is in [`docs/demo.md`](docs/demo.md); what changed since v1, and why, is in [`docs/v2-changes.md`](docs/v2-changes.md) (the plan behind it: [`docs/v2-plan.md`](docs/v2-plan.md)); the security pass is in [`docs/security-pass.md`](docs/security-pass.md).
 
 ## What it does
 
@@ -86,7 +86,7 @@ GROQ_API_KEY=          # optional: without it the AI summary stays off
 
 The database schema is in `supabase/migrations/`, applied in order (the patterns migration also turns on `pg_cron` and schedules the nightly job).
 
-The `testing` branch adds a "Test as Golfer A / B / C / Admin" sign-in for local development only (see `docs/testing.md` there); it never runs in a production build.
+The `testing` branch adds a "Test as Golfer A / B / C" sign-in for local development only (see `docs/testing.md` there); it never runs in a production build or on Vercel, and no test golfer is an admin.
 
 ## Deploying
 
