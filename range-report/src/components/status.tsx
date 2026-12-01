@@ -109,7 +109,13 @@ export function AreaDetails({
         ) : (
           // Nothing current: say why, so "Latest: Limited" below reads as the
           // last thing known, not as a contradiction.
-          <p className="text-muted">{state === "closed" ? "Closed right now, by its published hours." : "Open by its hours. No current report."}</p>
+          <p className="text-muted">
+            {!trend && !status.lastKnown
+              ? `No golfer has rated the ${status.area.label.toLowerCase()} recently. ${state === "closed" ? "Closed right now, by its published hours." : "Open by its hours."}`
+              : state === "closed"
+                ? "Closed right now, by its published hours."
+                : "Open by its hours. No current report."}
+          </p>
         )}
         {note && <p className="text-label font-normal text-muted">{note}</p>}
         {conflict && <p className="text-label font-normal text-muted">Golfers reported different things within a few hours. The newest report is shown.</p>}
@@ -295,7 +301,11 @@ export function AreaDots({ status }: { status: PlaceStatus }) {
                 )}
               </span>
             ) : (
-              <span className="sr-only">: no reports, {stateWord[a.state].toLowerCase()} by its hours</span>
+              <>
+                {/* Said out loud, not left blank: a plain chip read as "fine". */}
+                <span className="text-muted">· no recent ratings</span>
+                <span className="sr-only">, {stateWord[a.state].toLowerCase()} by its hours</span>
+              </>
             )}
           </li>
         );

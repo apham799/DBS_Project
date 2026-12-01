@@ -97,7 +97,7 @@ function AreaDialog({
           </div>
           <AreaDetails status={status} trend={trend} now={now} rule={rule} closedVisits={closedVisits} sourceNote={sourceNote} />
           <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-4">
-            <span className="text-body text-muted">Been here today?</span>
+            <span className="text-body text-muted">{!trend && !status.lastKnown ? "Been here? Be the first to rate it." : "Been here today?"}</span>
             <PostButton placeId={placeId} size="sm" />
           </div>
         </div>
