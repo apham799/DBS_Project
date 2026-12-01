@@ -22,8 +22,8 @@ Most of this came from Lauren's video review of v1, which is kept locally and no
 All of these are enforced in the database (Postgres row-level security, plus `security definer` functions that check who's asking), not only in the app.
 
 - **Guest posting.** `post_guest_report()` is the only way a guest can post.
-  - Limits: one report per place every 10 minutes per address, 10 a day, and at most 6 guest reports per place per hour overall.
-  - The IP address is kept only as a salted hash, for 24 hours, and is never linked to the report.
+  - Limits per device: one report per place every 10 minutes and 2 an hour, 10 a day. Per place: guests from 6 other devices in an hour, or 12 guest reports, and the next guest is asked to sign in.
+  - The IP address is never stored, only a salted hash of it (of the /64 network, for IPv6), kept with the report's id for 24 hours to enforce the limits, then deleted by a job every 15 minutes. Reports themselves carry no IP, hash or user id.
   - Retries are idempotent: the same report id can't post twice.
 - **Votes and hiding.**
   - Votes: one per golfer, never on your own report. A report that is down by 2 or more votes stops counting toward status, and "Show N hidden reports" brings it back into view.

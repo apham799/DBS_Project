@@ -12,12 +12,21 @@ import { isAddedId } from "@/lib/added-places";
 // and by then a 200 status has already been sent.
 export default clerkMiddleware((_auth, req) => {
   const match = req.nextUrl.pathname.match(/^\/places\/([^/]+)(?:\/report)?\/?$/);
-  const id = match && decodeURIComponent(match[1]);
-  if (id && !placeById(id) && !isAddedId(id)) {
+  const id = match && safeDecode(match[1]);
+  if (match && (id === null || (!placeById(id) && !isAddedId(id)))) {
     // A path with no route renders the app's not-found page, with status 404.
     return NextResponse.rewrite(new URL("/_unknown-place", req.url));
   }
 });
+
+// A malformed escape (like "%E0%A4%A") is an unknown place, not a 500.
+function safeDecode(s: string): string | null {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+}
 
 export const config = {
   matcher: [
