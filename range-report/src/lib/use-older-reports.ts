@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDb } from "./db";
 import { needsOlder, rangeStart, type ReportRange } from "./report-range";
 import type { Report } from "./types";
-import { toReport, type ReportRow } from "./use-reports";
+import { REPORT_FIELDS, toReport, type ReportRow } from "./use-reports";
 
 const MAX = 1000;
 
@@ -22,11 +22,11 @@ export function useOlderReports(placeId: string, range: ReportRange) {
     let cancelled = false;
     let q = db
       .from("reports")
-      .select("id, place_id, created_at, place_open, areas, crowd, note, source, hidden_at, hidden_reason, up_votes, down_votes")
+      .select(REPORT_FIELDS)
       .eq("place_id", placeId);
     const start = rangeStart(range, new Date());
-    if (start !== null) q = q.gte("created_at", new Date(start).toISOString());
-    q.order("created_at", { ascending: false })
+    if (start !== null) q = q.gte("visited_at", new Date(start).toISOString());
+    q.order("visited_at", { ascending: false })
       .limit(MAX)
       .then(({ data, error }) => {
         if (cancelled) return;

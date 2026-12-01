@@ -16,12 +16,14 @@ import type { Condition, Crowd, Report } from "./types";
 
 const LOOKBACK_DAYS = 30;
 
-export type ReportRow = { id: string; place_id: string; created_at: string; place_open: boolean; areas: Record<string, Condition>; crowd: Crowd | null; note: string | null; source?: "account" | "guest"; hidden_at?: string | null; hidden_reason?: string | null; up_votes?: number; down_votes?: number };
+export type ReportRow = { id: string; place_id: string; created_at: string; visited_at?: string; place_open: boolean; areas: Record<string, Condition>; crowd: Crowd | null; note: string | null; source?: "account" | "guest"; hidden_at?: string | null; hidden_reason?: string | null; up_votes?: number; down_votes?: number };
 
 export const toReport = (r: ReportRow): Report => ({
   id: r.id,
   placeId: r.place_id,
-  createdAt: r.created_at,
+  // The visit time (older rows, and Realtime payloads, always have it too).
+  createdAt: r.visited_at ?? r.created_at,
+  postedAt: r.created_at,
   placeOpen: r.place_open,
   areas: r.areas ?? {},
   crowd: r.crowd,
@@ -32,6 +34,9 @@ export const toReport = (r: ReportRow): Report => ({
   upVotes: r.up_votes ?? 0,
   downVotes: r.down_votes ?? 0,
 });
+
+// Every column a report list reads. Lists are by visit time (visited_at).
+export const REPORT_FIELDS = "id, place_id, created_at, visited_at, place_open, areas, crowd, note, source, hidden_at, hidden_reason, up_votes, down_votes";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 
@@ -75,9 +80,9 @@ export function useReports() {
     const since = new Date(Date.now() - LOOKBACK_DAYS * DAY).toISOString();
     const { data, error } = await db
       .from("reports")
-      .select("id, place_id, created_at, place_open, areas, crowd, note, source, hidden_at, hidden_reason, up_votes, down_votes")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
+      .select(REPORT_FIELDS)
+      .gte("visited_at", since)
+      .order("visited_at", { ascending: false })
       .limit(1000);
     if (mine !== latestLoad.current) return; // a newer load started; it wins
     setLoaded(true);
@@ -97,7 +102,8 @@ export function useReports() {
 
   // Add a report at once (after posting, or from Realtime), without duplicates.
   const add = useCallback((r: Report) => {
-    setReports((rs) => (rs.some((x) => x.id === r.id) ? rs : [r, ...rs]));
+    // In visit order: a report logged later about Sunday goes where Sunday is.
+    setReports((rs) => (rs.some((x) => x.id === r.id) ? rs : [r, ...rs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))));
     setJustAdded((s) => new Set(s).add(r.placeId));
     setTimeout(() => setJustAdded((s) => {
       const next = new Set(s);

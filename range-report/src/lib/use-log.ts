@@ -19,7 +19,7 @@ export type LogEntry = {
   report: Report | null;
 };
 
-type ReportRow = { id: string; place_id: string; created_at: string; place_open: boolean; areas: Record<string, Condition>; crowd: Crowd | null; note: string | null };
+type ReportRow = { id: string; place_id: string; created_at: string; visited_at?: string; place_open: boolean; areas: Record<string, Condition>; crowd: Crowd | null; note: string | null };
 type Row = { id: string; place_id: string; created_at: string; note: string | null; changed_decision: Changed | null; report: ReportRow | ReportRow[] | null };
 
 const toEntry = (r: Row): LogEntry => {
@@ -27,11 +27,12 @@ const toEntry = (r: Row): LogEntry => {
   return {
     id: r.id,
     placeId: r.place_id,
-    createdAt: r.created_at,
+    // The session is dated by the visit, not by when it was logged.
+    createdAt: rep?.visited_at ?? r.created_at,
     note: r.note,
     changed: r.changed_decision,
     report: rep
-      ? { id: rep.id, placeId: rep.place_id, createdAt: rep.created_at, placeOpen: rep.place_open, areas: rep.areas ?? {}, crowd: rep.crowd, note: rep.note }
+      ? { id: rep.id, placeId: rep.place_id, createdAt: rep.visited_at ?? rep.created_at, postedAt: rep.created_at, placeOpen: rep.place_open, areas: rep.areas ?? {}, crowd: rep.crowd, note: rep.note }
       : null,
   };
 };
@@ -47,12 +48,12 @@ export function useLog(): { state: LogState; retry: () => void } {
     if (!userId) return;
     let cancelled = false;
     db.from("practice_logs")
-      .select("id, place_id, created_at, note, changed_decision, report:reports(id, place_id, created_at, place_open, areas, crowd, note)")
+      .select("id, place_id, created_at, note, changed_decision, report:reports(id, place_id, created_at, visited_at, place_open, areas, crowd, note)")
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data, error }) => {
         if (cancelled) return;
-        setResult({ userId, attempt, state: error ? { status: "error" } : { status: "ok", entries: (data as Row[]).map(toEntry) } });
+        setResult({ userId, attempt, state: error ? { status: "error" } : { status: "ok", entries: (data as Row[]).map(toEntry).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) } });
       });
     return () => {
       cancelled = true;

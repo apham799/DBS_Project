@@ -8,6 +8,7 @@ import { usePlaces } from "@/lib/use-places";
 import type { Place } from "@/lib/types";
 import { settingOf } from "@/lib/filters";
 import { useLog, type Changed, type LogEntry } from "@/lib/use-log";
+import { postedLater } from "@/lib/visit-time";
 
 // "My Log": every session you posted, newest first. The private note is the
 // reason to post at all, so this is where it pays off. Only you see this page's
@@ -44,7 +45,10 @@ function Entry({ entry, place }: { entry: LogEntry; place: Place | undefined }) 
               </p>
             )}
           </div>
-          <p className="text-label font-normal text-muted">{when.format(new Date(entry.createdAt))}</p>
+          <p className="text-label font-normal text-muted">
+            {when.format(new Date(entry.createdAt))}
+            {entry.report && postedLater(entry.report.createdAt, entry.report.postedAt) && <> · {postedLater(entry.report.createdAt, entry.report.postedAt)}</>}
+          </p>
         </div>
 
         {entry.note ? (

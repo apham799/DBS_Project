@@ -65,7 +65,8 @@ export type Crowd = "quiet" | "some_wait" | "busy";
 export type Report = {
   id: string;
   placeId: string;
-  createdAt: string; // ISO timestamp
+  createdAt: string; // ISO timestamp of the visit (visited_at): when the golfer was there
+  postedAt?: string; // when it was posted (created_at), if different
   placeOpen: boolean; // false = "it was closed when I got there"
   areas: Record<string, Condition>; // only the areas they reported on
   crowd: Crowd | null;

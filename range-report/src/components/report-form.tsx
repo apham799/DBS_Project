@@ -7,6 +7,7 @@ import { StateIcon } from "@/components/status";
 import { Alert, Button, Card, cx, Spinner, TextLink } from "@/components/ui";
 import { useDb } from "@/lib/db";
 import type { Condition, Crowd, Place } from "@/lib/types";
+import { checkVisit, visitDays } from "@/lib/visit-time";
 
 // Public notes: short, and no links (the database checks both too).
 const PUBLIC_MAX = 280;
@@ -103,6 +104,13 @@ export function ReportForm({ place }: { place: Place }) {
   const [publicNote, setPublicNote] = useState("");
   const [note, setNote] = useState("");
   const [changed, setChanged] = useState<Changed | null>(null);
+  // When they were there: now, or a day and time in the last week (for a
+  // visit logged later). The report then counts from that time, not now.
+  const [now] = useState(() => new Date());
+  const days = visitDays(now);
+  const [when, setWhen] = useState<"now" | "earlier">("now");
+  const [visitDay, setVisitDay] = useState(days[1].key);
+  const [visitTime, setVisitTime] = useState("17:00");
   // One id per visit to the form: if the response to a post is lost and they
   // tap Post again, the database recognises the id and doesn't post twice.
   const [reportId] = useState(() => crypto.randomUUID());
@@ -114,6 +122,8 @@ export function ReportForm({ place }: { place: Place }) {
     e.preventDefault();
     setTried(true);
     if (!open || hasLink(publicNote)) return;
+    const visit = when === "earlier" ? checkVisit(visitDay, visitTime.slice(0, 5), new Date()) : null;
+    if (visit && !visit.ok) return;
     setSaving(true);
     setError(null);
     const shared = {
@@ -123,6 +133,7 @@ export function ReportForm({ place }: { place: Place }) {
       p_crowd: open === "yes" ? crowd : null,
       p_public_note: publicNote,
       p_id: reportId,
+      ...(visit?.ok ? { p_visited_at: visit.at.toISOString() } : {}),
     };
     // Signed in: the report and its private log entry. Guest: the report only,
     // marked as a guest report (limits are per device; see the migration).
@@ -131,10 +142,15 @@ export function ReportForm({ place }: { place: Place }) {
       : await db.rpc("post_report", { ...shared, p_note: note, p_changed_decision: changed });
     setSaving(false);
     if (error) {
-      // RR429: the database's rate limit (one report per place every 10 minutes).
+      // RR429: the database's rate limits (the same visit posted twice within
+      // 10 minutes; 20 a day). 22023: a visit time out of range.
       setError(
         error.code === "RR429"
-          ? "You posted here in the last few minutes, so this one wasn't added. You can post again about 10 minutes after your last report."
+          ? error.message.includes("this visit")
+            ? "You just posted about this visit, so this one wasn't added. Logging a different visit? Set “When were you there?” to Earlier and pick its day."
+            : `${error.message}, so this one wasn't added. Try again tomorrow.`
+          : error.code === "22023"
+            ? "Pick a time in the last 7 days for when you were there."
           : error.code === "RR430"
             ? "There have been a lot of guest reports here in the last hour, so guest posting is paused for a bit. Sign in to post now."
             : "Your report didn't save. Check your connection and try again. Nothing you entered was lost.",
@@ -157,6 +173,39 @@ export function ReportForm({ place }: { place: Place }) {
         <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
           <Card as="section" className="flex flex-col gap-6" labelledBy="shared">
             <h2 id="shared" className="text-heading">Shared with everyone</h2>
+
+            <div className="flex flex-col gap-3">
+              <Choice
+                legend="When were you there?"
+                options={[{ value: "now", label: "Just now" }, { value: "earlier", label: "Earlier" }]}
+                value={when}
+                onChange={(v) => setWhen(v ?? "now")}
+              />
+              {when === "earlier" && (
+                <div className="flex flex-wrap items-end gap-4">
+                  <label className="flex flex-col gap-1 text-label font-semibold text-muted">
+                    Day
+                    <select className="h-10 rounded-md border-2 border-edge bg-surface px-3 text-body text-ink" value={visitDay} onChange={(e) => setVisitDay(e.target.value)}>
+                      {days.map((d) => (
+                        <option key={d.key} value={d.key}>{d.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-label font-semibold text-muted">
+                    About what time
+                    <input type="time" className="h-10 rounded-md border-2 border-edge bg-surface px-3 text-body text-ink" value={visitTime} onChange={(e) => setVisitTime(e.target.value)} />
+                  </label>
+                </div>
+              )}
+              {when === "earlier" && (() => {
+                const v = checkVisit(visitDay, visitTime.slice(0, 5), new Date());
+                return v.ok ? (
+                  <p className="text-label font-normal text-muted">It will count from then, not now, so it won&apos;t show as the crowd or conditions right now.</p>
+                ) : (
+                  <p className="text-label text-error" role={tried ? "alert" : undefined}>{v.error}</p>
+                );
+              })()}
+            </div>
 
             <div className="flex flex-col gap-2">
               <Choice

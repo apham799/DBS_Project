@@ -48,10 +48,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/summary/[id]
   const since = new Date(Date.now() - SUMMARY_DAYS * 86400_000).toISOString();
   const { data, error } = await db
     .from("reports")
-    .select("id, place_id, created_at, place_open, areas, crowd, note, source, hidden_at, up_votes, down_votes")
+    .select("id, place_id, created_at, visited_at, place_open, areas, crowd, note, source, hidden_at, up_votes, down_votes")
     .eq("place_id", place.id)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
+    .gte("visited_at", since)
+    .order("visited_at", { ascending: false })
     .limit(MAX_REPORTS);
   if (error) return json({ status: "error" }, 502);
 
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/summary/[id]
   const fetched: Report[] = data.map((r) => ({
     id: r.id,
     placeId: r.place_id,
-    createdAt: r.created_at,
+    createdAt: r.visited_at, // the visit, so "Sun" in the summary means Sunday's visit
     placeOpen: r.place_open,
     areas: r.areas ?? {},
     crowd: r.crowd,

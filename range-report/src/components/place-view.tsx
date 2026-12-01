@@ -29,9 +29,10 @@ import { patternLines, patternsFooter } from "@/lib/patterns";
 import { useAiSummary } from "@/lib/use-ai-summary";
 import { usePlacePatterns } from "@/lib/use-place-patterns";
 import { useFollows } from "@/lib/use-follows";
-import { toReport, useReports, type ReportRow } from "@/lib/use-reports";
+import { REPORT_FIELDS, toReport, useReports, type ReportRow } from "@/lib/use-reports";
 import { countLabel, emptyLabel, inRange, needsOlder, type ReportRange } from "@/lib/report-range";
 import { useOlderReports } from "@/lib/use-older-reports";
+import { postedLater } from "@/lib/visit-time";
 import { useNow, useWeather } from "@/lib/use-weather";
 
 export const POSTED_KEY = "range-report:posted";
@@ -320,7 +321,7 @@ export function PlaceView({ place: basePlace }: { place: Place }) {
   // After a vote, read that report again so its counts update even without Realtime.
   const refetch = useCallback(
     async (id: string) => {
-      const { data } = await db.from("reports").select("id, place_id, created_at, place_open, areas, crowd, note, source, hidden_at, hidden_reason, up_votes, down_votes").eq("id", id).single();
+      const { data } = await db.from("reports").select(REPORT_FIELDS).eq("id", id).single();
       if (!data) return;
       const r = toReport(data as ReportRow);
       update(r);
@@ -401,6 +402,7 @@ export function PlaceView({ place: basePlace }: { place: Place }) {
       <li key={r.id} className="flex flex-col gap-2 px-4 py-3">
         <p className="flex flex-wrap items-center gap-2 text-label text-muted">
           {whenPosted(r.createdAt, now)} · {now && ageLabel(now.getTime() - new Date(r.createdAt).getTime())}
+          {postedLater(r.createdAt, r.postedAt) && <span>· {postedLater(r.createdAt, r.postedAt)}</span>}
           {r.source === "guest" && <GuestTag />}
         </p>
         {why && <p className="text-label font-semibold text-muted">{hiddenLabel(why)}</p>}
