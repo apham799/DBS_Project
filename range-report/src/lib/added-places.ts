@@ -1,3 +1,4 @@
+import { clockLabel, toMinutes } from "./chicago-time";
 import type { Area, AreaKind, HoursRule, Place } from "./types";
 
 // Places golfers asked for (added_places in the database). Until an admin
@@ -69,4 +70,41 @@ export function requestAreas(kind: Place["kind"], picked: AreaKind[], indoor: bo
 // times every day (the admin can set different days later).
 export function requestHours(allDay: boolean, open: string, close: string): HoursRule[] | "24/7" {
   return allDay ? "24/7" : [{ days: [0, 1, 2, 3, 4, 5, 6], open, close }];
+}
+
+// The database's checks (supabase/migrations/20261129010000_added_places.sql)
+// name the field that failed. Say which one, in words, never the raw error.
+const FIELD_ERRORS: [string, string][] = [
+  ["added_places_name", "The name should be 3 to 80 characters."],
+  ["added_places_neighborhood", "The town or neighborhood should be 2 to 60 characters."],
+  ["added_places_address", "The address can be at most 160 characters."],
+  ["added_places_lat", "Put the pin on the map again."],
+  ["added_places_lon", "Put the pin on the map again."],
+  ["added_places_kind", "Pick what kind of place it is."],
+  ["added_places_areas", "Pick at least one thing you can practice there."],
+  ["added_places_hours_note", "The note about the hours can be at most 200 characters."],
+  ["added_places_hours", "Check the opening and closing times: each needs the hour, the minutes and AM or PM."],
+  ["added_places_website", "The website should start with https:// and have no spaces."],
+];
+
+export function requestErrorMessage(raw: string): string {
+  // Longest names first, so "added_places_hours_note" isn't read as "added_places_hours".
+  const hit = [...FIELD_ERRORS].sort((a, b) => b[0].length - a[0].length).find(([name]) => raw.includes(`"${name}"`));
+  return hit ? `${hit[1]} Nothing was sent; fix it and try again.` : "Couldn't send it. Nothing was saved; check the form and try again in a minute.";
+}
+
+// What a golfer sent, as saved: shown on their pending place's page, so they
+// can check every detail made it (and say what to fix if not).
+export function sentDetails(p: Place): { label: string; value: string }[] {
+  const hours =
+    p.hours === "24/7"
+      ? "Open 24 hours, every day"
+      : p.hours.map((r) => `${r.days.length === 7 ? "Every day" : `${r.days.length} days a week`}, ${clockLabel(toMinutes(r.open))} to ${clockLabel(toMinutes(r.close))}`).join("; ");
+  const indoor = p.areas.every((a) => !a.outdoor);
+  return [
+    { label: "Where", value: [p.address, p.neighborhood].filter(Boolean).join(" · ") },
+    { label: "Hours", value: hours },
+    { label: "Has", value: `${p.areas.map((a) => a.label).join(", ")} (${indoor ? "indoors" : "outdoors"})` },
+    ...(p.website ? [{ label: "Website", value: p.website }] : []),
+  ];
 }

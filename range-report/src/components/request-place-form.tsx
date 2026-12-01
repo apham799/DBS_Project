@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocationPicker, type LatLon } from "@/components/location-picker";
 import { Alert, Button, ButtonLink, Card, cx, TextLink } from "@/components/ui";
-import { AREA_CHOICES, requestAreas, requestHours } from "@/lib/added-places";
+import { AREA_CHOICES, requestAreas, requestErrorMessage, requestHours } from "@/lib/added-places";
+import { clockLabel, toMinutes } from "@/lib/chicago-time";
 import { useDb } from "@/lib/db";
 import { useAddedPlaces } from "@/lib/use-places";
 import type { AreaKind } from "@/lib/types";
@@ -18,6 +19,11 @@ const KINDS: { id: Kind; label: string; detail: string }[] = [
   { id: "dome", label: "Golf dome", detail: "Indoors" },
   { id: "sim", label: "Simulator bays", detail: "Indoor screens" },
 ];
+
+// A complete time from <input type="time">. While one is half-typed (say the
+// hour changed but not AM/PM yet), the browser reports it as "".
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const timeLabel = (t: string) => (TIME.test(t) ? clockLabel(toMinutes(t)) : null);
 
 const input = "h-10 rounded-md border-2 border-edge bg-surface px-3 text-body";
 const label = "flex flex-col gap-1 text-label font-semibold text-muted";
@@ -74,7 +80,11 @@ export function RequestPlaceForm() {
     if (town.trim().length < 2) return setError("Add the town or neighborhood it's in.");
     if (!where) return setError("Put a pin on the map where it is.");
     if (kind !== "sim" && areas.length === 0) return setError("Pick at least one thing you can practice there.");
-    if (!allDay && open === close) return setError("The opening and closing times are the same. Pick Open 24/7 if it never closes.");
+    const opens = open.slice(0, 5);
+    const closes = close.slice(0, 5);
+    if (!allDay && !TIME.test(opens)) return setError("Finish the opening time: the hour, the minutes and AM or PM.");
+    if (!allDay && !TIME.test(closes)) return setError("Finish the closing time: the hour, the minutes and AM or PM.");
+    if (!allDay && opens === closes) return setError("The opening and closing times are the same. Pick Open 24/7 if it never closes.");
     const site = website.trim();
     if (site && !/^https?:\/\/\S{3,200}$/.test(site)) return setError("The website should start with https://");
     setBusy(true);
@@ -86,13 +96,13 @@ export function RequestPlaceForm() {
       p_lon: where.lon,
       p_kind: kind === "sim" ? "sim" : "walk_in",
       p_areas: requestAreas(kind === "sim" ? "sim" : "walk_in", areas, kind === "dome"),
-      p_hours: requestHours(allDay, open, close),
+      p_hours: requestHours(allDay, opens, closes),
       p_hours_note: hoursNote.trim(),
       p_website: site,
     });
     if (error) {
       setBusy(false);
-      return setError(error.code === "RR429" ? `${error.message}. You can ask for more once an admin has looked at those.` : `Couldn't send it: ${error.message}`);
+      return setError(error.code === "RR429" ? `${error.message}. You can ask for more once an admin has looked at those.` : requestErrorMessage(error.message));
     }
     await reload();
     router.push(`/places/${data as string}`);
@@ -172,6 +182,13 @@ export function RequestPlaceForm() {
             </label>
           </div>
         )}
+        <p className="text-body text-ink" aria-live="polite">
+          {allDay
+            ? "Will be sent as: open 24 hours, every day."
+            : timeLabel(open) && timeLabel(close)
+              ? `Will be sent as: every day, ${timeLabel(open)} to ${timeLabel(close)}.`
+              : "Finish both times (hour, minutes and AM or PM)."}
+        </p>
         <label className={label}>
           Anything else about the hours (optional)
           <input className={input} value={hoursNote} maxLength={200} onChange={(e) => setHoursNote(e.target.value)} placeholder="Closes at 5 on Sundays; shorter in winter" />

@@ -12,6 +12,7 @@ import { askToSignIn } from "@/components/sign-in-prompt";
 import { AdminStar, AreaDetails, crowdWord, GuestTag, HoursBadge, VoteButtons, MapKey, NoDataIcon, Progress, ReportChips, SettingBadge } from "@/components/status";
 import { Alert, Badge, Button, ButtonLink, Card, cx, Skeleton, TextLink, Toast } from "@/components/ui";
 import { placeKindLabel } from "@/data/places";
+import { sentDetails } from "@/lib/added-places";
 import { settingOf } from "@/lib/filters";
 import { bySource, sourceNote, type ReportSource } from "@/lib/report-source";
 import { useReportSource } from "@/lib/use-report-source";
@@ -267,7 +268,7 @@ function SummaryCard({ place, reports, now, source }: { place: Place; reports: R
 }
 
 // On a place a golfer asked for: who can see it, and what happens next.
-function AddedNote({ added }: { added: NonNullable<Place["added"]> }) {
+function AddedNote({ place, added }: { place: Place; added: NonNullable<Place["added"]> }) {
   const day = new Date(added.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
   if (added.status === "approved")
     return <p className="text-label font-normal text-muted">Added by a golfer and approved by Range Report. Its hours and areas come from the golfer who asked.</p>;
@@ -285,6 +286,20 @@ function AddedNote({ added }: { added: NonNullable<Place["added"]> }) {
           ? `You asked for it on ${day}, and a Range Report admin will review it. Until then, it and your reports here are visible only to you. Once it's approved, it's a place for everyone and your reports here are shared like any other.`
           : `${added.adminNote ? `An admin said: “${added.adminNote}”. ` : ""}It stays here for you, private, so you can keep posting and logging your practice.`}
       </p>
+      {added.mine && (
+        <details className="group mt-1">
+          <summary className="w-fit cursor-pointer text-label font-semibold text-ink hover:underline">What you sent</summary>
+          <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-body">
+            {sentDetails(place).map((d) => (
+              <div key={d.label} className="contents">
+                <dt className="font-semibold text-muted">{d.label}</dt>
+                <dd className="break-words text-ink">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-label font-normal text-muted">Something wrong? Tell the admin in a report note here; they can fix the hours when they review it.</p>
+        </details>
+      )}
     </div>
   );
 }
@@ -441,7 +456,7 @@ export function PlaceView({ place: basePlace }: { place: Place }) {
           <FollowButton following={follows.following.has(place.id)} name={place.name} onToggle={() => follows.toggle(place.id, place.name)} />
         </div>
 
-        {place.added && <AddedNote added={place.added} />}
+        {place.added && <AddedNote place={basePlace} added={place.added} />}
 
         <div className="flex flex-wrap items-center gap-3">
           {ready ? <HoursBadge hours={status.hours} /> : <Skeleton className="h-7 w-40 rounded-full" />}
