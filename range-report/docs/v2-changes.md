@@ -17,12 +17,24 @@ Most of this came from Lauren's video review of v1, which is kept locally and no
 | "Last report 5 days ago" sat next to the weather and read like a weather report. | The card footer labels them separately: **Golfer report:** … and **Weather now:** …. |
 | After signing in, it wasn't clear what you gained. | Signed-in golfers get **Your places** at the top of Home (the places they follow, shown with a bookmark), My Log, and requests for new places. The sign-in pop-up lists what you gain: follows and a private log. |
 
-## 2. Systems work (the area of focus)
+## 2. Checkpoint #2 (Dec 1): where people got stuck in v2, and what changed
+
+Three golfers used v2. Each was asked to post two reports, one for the day before and one for that day. Their words are kept private; this is a summary.
+
+| Where it was hard | What changed (same day) |
+| --- | --- |
+| Logging yesterday's visit and today's back to back at one place was refused as "posted too recently". | The 10-minute limit now means *the same visit* posted twice. Two different visits can be logged one after another. |
+| There was nowhere to say when the visit was. A Sunday visit looked like it had just happened, so its "Walk right in" showed as the crowd right now. | **"When were you there?"** on the form: Just now, or Earlier (a day in the last week and a time). Reports store when the visit was (`visited_at`) as well as when it was posted. Status, ages, Recent reports, My Log, the AI summary and the nightly patterns all use the visit time, and a late report says "posted Tue". The database refuses future visits and anything older than 7 days (`supabase/tests/visit_time.sql`). |
+| Requesting a place failed with a raw "database constraint" error that didn't say which field was wrong. After a retry, the opening time the golfer had entered (8 AM) was saved as the form's default (9 AM). | A half-typed time (which the browser reports as empty) is caught before sending. The form previews the hours it will send ("every day, 8 AM to 9 PM"), a refused field is named in words, and the new place's page has a **What you sent** list to check every detail. |
+| The short game filter found a dome, but its short game area had no ratings, and the card's plain chip didn't say so. | Areas with no ratings say "no recent ratings", and the area's panel says "Be the first to rate it". |
+| Most practice happens on the course, but a session in My Log has to belong to a practice facility. | **Not done yet.** Planned after the fair: My Log sessions that aren't at a facility. |
+
+## 3. Systems work (the area of focus)
 
 All of these are enforced in the database (Postgres row-level security, plus `security definer` functions that check who's asking), not only in the app.
 
 - **Guest posting.** `post_guest_report()` is the only way a guest can post.
-  - Limits per device: one report per place every 10 minutes and 2 an hour, 10 a day. Per place: guests from 6 other devices in an hour, or 12 guest reports, and the next guest is asked to sign in.
+  - Limits per device: the same visit can't be posted twice within 10 minutes, at most 2 reports per place an hour, and 10 a day. Per place: guests from 6 other devices in an hour, or 12 guest reports, and the next guest is asked to sign in.
   - The IP address is never stored, only a salted hash of it (of the /64 network, for IPv6), kept with the report's id for 24 hours to enforce the limits, then deleted by a job every 15 minutes. Reports themselves carry no IP, hash or user id.
   - Retries are idempotent: the same report id can't post twice.
 - **Votes and hiding.**
@@ -54,7 +66,7 @@ All of these are enforced in the database (Postgres row-level security, plus `se
 - **Real-time.** Reports (with their votes and hiding), confirmed statuses, admin hours and place requests all update live, so an admin's approval or a new report appears without a reload.
 - **One source of truth for status.** Home, the city map and place pages share one hook (`usePlaceStatuses`), and one filtered report list feeds `placeStatus()`. A pin, a card and a place page can't disagree.
 
-## 3. Design
+## 4. Design
 
 - **City map (`/map`).** Leaflet and OpenStreetMap tiles, no key.
   - A pin per place, colored like its hours badge.
@@ -77,9 +89,9 @@ All of these are enforced in the database (Postgres row-level security, plus `se
 - **States.**
   - The pages that need them have loading, empty and error states: "No saved places yet", "This place isn't here", "Only you · waiting for review", the Admin page when signed out or not an admin, and the map before tiles load.
 
-## 4. Planned but not done, and why
+## 5. Planned but not done, and why
 
-- **Checkpoint #2 with the three golfers** hasn't happened yet. It's planned before the fair.
+- **On-course sessions in My Log** (from checkpoint #2): planned after the fair.
 - **Editing and updating past reports** was moved after the fair. The design is in the plan: an edit keeps the report's time; an update is a new, linked report.
 - **The practice plan, a separate simulator form, a Playwright two-user test and a weather worker** were all moved after the fair. They were cut in the order the plan set, to keep the work from being half-done.
 - **Requested places have known limits:** they assume Chicago time, have no weather check, and use the request's simple hours (the same every day) until an admin edits them.
